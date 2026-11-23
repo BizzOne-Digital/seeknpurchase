@@ -95,6 +95,8 @@ export const SPORT_JERSEY_LIST = [
   ["softball", "Custom Softball Jersey", "Uniforme de Sóftbol Personalizado", "custom-softball-jersey"],
   ["volleyball", "Custom Volleyball Jersey", "Uniforme de Voleibol Personalizado", "custom-volleyball-jersey"],
   ["hockey", "Custom Hockey Jersey", "Uniforme de Hockey Personalizado", "custom-hockey-jersey"],
+  ["esports", "Custom Esports & Gaming Jersey", "Camiseta de Esports Personalizada", "custom-esports-jersey"],
+  ["cycling", "Custom Cycling & Racing Jersey", "Camiseta de Ciclismo Personalizada", "custom-cycling-jersey"],
 ] as const;
 
 /** Team jersey options (like the big sportswear stores). */

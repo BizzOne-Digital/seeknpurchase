@@ -9,6 +9,8 @@ export const SPORTS = [
   { slug: "softball", en: "Softball", es: "Sóftbol" },
   { slug: "volleyball", en: "Volleyball", es: "Voleibol" },
   { slug: "hockey", en: "Hockey", es: "Hockey" },
+  { slug: "esports", en: "Esports & Gaming", es: "Esports y Gaming" },
+  { slug: "cycling", en: "Cycling & Racing", es: "Ciclismo y Carreras" },
 ] as const;
 
 export const sportHref = (slug?: string) => `/shop?category=${JERSEY_CATEGORY}${slug ? `&sub=${slug}` : ""}`;

@@ -8,7 +8,7 @@ import { Product } from "../src/models";
 import { DEMO_PRODUCTS } from "../src/lib/demo-data";
 
 const NEW = ["custom-polo-shirt", "custom-athletic-shorts", "custom-phone-case", "custom-baseball-jersey", "custom-basketball-jersey",
-  "custom-football-jersey", "custom-softball-jersey", "custom-volleyball-jersey", "custom-hockey-jersey"];
+  "custom-football-jersey", "custom-softball-jersey", "custom-volleyball-jersey", "custom-hockey-jersey", "custom-esports-jersey", "custom-cycling-jersey"];
 
 (async () => {
   await mongoose.connect(process.env.MONGODB_URI!);

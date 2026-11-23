@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ClipboardList, PackageCheck, Paintbrush, PackageSearch, Search, Truck, BadgeDollarSign } from "lucide-react";
+import { ArrowRight, ClipboardList, PackageCheck, Shirt, PackageSearch, Search, Truck, BadgeDollarSign } from "lucide-react";
 import { getDictionary } from "@/lib/i18n/server";
 import { PageHero } from "@/components/ui/SectionHeading";
 
@@ -79,7 +79,7 @@ export default async function WholesalePage() {
         <p className="mx-auto mt-3 max-w-xl text-slate-600">{es ? "Completa el formulario con tu nombre, correo, teléfono y el producto que necesitas. Puedes adjuntar una imagen de referencia." : "Fill in the form with your name, email, phone and the products you need. You can attach a reference image or sample photo."}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link href={quote} className="btn-primary px-6">{es ? "Solicitar cotización" : "Request a Quote"} <ArrowRight className="h-4 w-4" /></Link>
-          <Link href="/contact?subject=Custom%20bulk%20order" className="btn-outline px-6"><Paintbrush className="h-4 w-4" /> {es ? "Camisetas personalizadas en volumen" : "Custom-printed shirts in bulk"}</Link>
+          <Link href="/contact?subject=Plain%20shirts%20in%20bulk" className="btn-outline px-6"><Shirt className="h-4 w-4" /> {es ? "Camisetas lisas en volumen" : "Plain shirts in bulk"}</Link>
         </div>
       </section>
     </>

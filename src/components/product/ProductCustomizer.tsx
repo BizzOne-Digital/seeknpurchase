@@ -141,7 +141,7 @@ export function ProductCustomizer({
           <fieldset>
             <legend className="mb-2 text-sm font-semibold">{es ? "Ubicación del diseño" : "Design placement"}</legend>
             <div className="grid grid-cols-2 gap-2">
-              {placementsFor(type).map((p) => (
+              {placementsFor(type).filter((p) => !(type === "apparel" && value.method === "embroidery") || p.value === "left-chest").map((p) => (
                 <button key={p.value} type="button" aria-pressed={value.placement === p.value} onClick={() => set({ placement: p.value })} className={cn(opt, value.placement === p.value ? on : off)}>
                   <span className="block font-medium">{es ? p.es : p.en}</span>
                   <span className={cn("text-xs", value.placement === p.value ? "text-white/80" : "text-slate-500")}>+{money(p.price)}</span>
@@ -154,7 +154,7 @@ export function ProductCustomizer({
             <legend className="mb-2 text-sm font-semibold">{es ? "Método de impresión" : "Print method"}</legend>
             <div className="grid gap-2 sm:grid-cols-3">
               {methodsFor(type).map((m) => (
-                <button key={m.value} type="button" aria-pressed={value.method === m.value} onClick={() => set(m.value === "embroidery" ? { method: m.value, text: "", backText: "" } : { method: m.value })} className={cn(opt, value.method === m.value ? on : off)}>
+                <button key={m.value} type="button" aria-pressed={value.method === m.value} onClick={() => set(m.value === "embroidery" ? { method: m.value, text: "", backText: "", ...(type === "apparel" ? { placement: "left-chest" } : {}) } : { method: m.value })} className={cn(opt, value.method === m.value ? on : off)}>
                   <span className="block font-medium">{es ? m.es : m.en}</span>
                   <span className={cn("text-xs", value.method === m.value ? "text-white/80" : "text-slate-500")}>
                     {m.price ? `+${money(m.price)}` : es ? "Incluido" : "Included"}{m.value === "embroidery" && (es ? " · solo logo" : " · logo only")}

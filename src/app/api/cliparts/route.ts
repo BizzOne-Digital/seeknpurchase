@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import { ClipArt } from "@/models";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 /** Active clip art for the product designer. */
 export async function GET() {
