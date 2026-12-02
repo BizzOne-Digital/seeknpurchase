@@ -50,8 +50,9 @@ export function AddToCartPanel({ p, onAdded, compact }: { p: ProductCardData; on
   const [custom, setCustom] = useState(() => defaultCustom(p.customType));
   // Links from the Custom page (?custom=1) open with customization switched on.
   useEffect(() => {
-    if (p.customizable && new URLSearchParams(window.location.search).get("custom") === "1") setCustomOn(true);
-  }, [p.customizable]);
+    // Jerseys are made to order, so their designer opens straight away.
+    if (p.customizable && (p.slug.includes("jersey") || new URLSearchParams(window.location.search).get("custom") === "1")) setCustomOn(true);
+  }, [p.customizable, p.slug]);
   const [sel, setSel] = useState<Record<string, string>>({});
   const [err, setErr] = useState("");
   const out = p.stock <= 0;
