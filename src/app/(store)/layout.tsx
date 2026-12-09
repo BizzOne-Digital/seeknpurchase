@@ -6,6 +6,7 @@ import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { CartDrawer } from "@/components/layout/CartDrawer";
+import { LiveChat } from "@/components/layout/LiveChat";
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const [settings, home, { locale, t }, session] = await Promise.all([
@@ -25,6 +26,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <Header businessName={settings.businessName} logo={settings.logo} />
       <main id="main" className="min-h-[60vh]">{children}</main>
       <Footer s={settings} t={t} />
+      <LiveChat />
       <CartDrawer freeShippingThreshold={settings.store.freeShippingThreshold} />
     </StoreProvider>
   );

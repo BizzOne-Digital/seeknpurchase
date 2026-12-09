@@ -14,6 +14,7 @@ import { escapeRegex, normalizeImageUrl } from "./utils";
 import type { Locale } from "./i18n/dictionaries";
 import { productTitle } from "./i18n/localize";
 import { productTiers } from "./tiers";
+import { parseOptionPrices } from "./options";
 
 /** Runs a DB query; falls back to demo content when no DB is configured or it is unreachable. */
 async function withDb<T>(query: () => Promise<unknown>, fallback: T): Promise<T> {
@@ -53,6 +54,13 @@ export const getCategories = cache(async (): Promise<CategoryDTO[]> =>
   withDb(() => Category.find({ active: true }).sort({ sortOrder: 1, name: 1 }).lean(), DEMO_CATEGORIES),
 );
 
+/** Active seasonal collections that have products, the homepage-featured one first. */
+export async function getSeasonalCollections(): Promise<(CategoryDTO & { count: number })[]> {
+  const cats = (await getCategories()).filter((c) => c.seasonal);
+  const withCounts = await Promise.all(cats.map(async (c) => ({ ...c, count: (await queryProducts({ category: c.slug, perPage: 1 })).total })));
+  return withCounts.filter((c) => c.count > 0).sort((a, b) => Number(!!b.featuredOnHome) - Number(!!a.featuredOnHome) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+}
+
 /* ---------------- Products ---------------- */
 export type ProductQuery = {
   q?: string; category?: string; sub?: string; min?: number; max?: number; inStock?: boolean; sale?: boolean;
@@ -90,7 +98,8 @@ export async function queryProducts(q: ProductQuery): Promise<{ items: ProductDT
       const r = new RegExp(escapeRegex(q.q), "i");
       list = list.filter((p) => r.test(p.name) || r.test(p.shortDescription || "") || (p.tags || []).some((t) => r.test(t)));
     }
-    if (q.category) list = list.filter((p) => p.category === q.category);
+    // A product belongs to its category and to any collection named in its tags (e.g. seasonal collections).
+    if (q.category) list = list.filter((p) => p.category === q.category || (p.tags || []).includes(q.category!));
     if (q.sub) list = list.filter((p) => (p.subcategory || "").toLowerCase() === q.sub!.toLowerCase());
     if (q.min != null) list = list.filter((p) => p.price >= q.min!);
     if (q.max != null) list = list.filter((p) => p.price <= q.max!);
@@ -114,7 +123,7 @@ export async function queryProducts(q: ProductQuery): Promise<{ items: ProductDT
       const r = new RegExp(escapeRegex(q.q.slice(0, 80)), "i");
       filter.$or = [{ name: r }, { shortDescription: r }, { tags: r }, { titleEs: r }];
     }
-    if (q.category) filter.category = String(q.category);
+    if (q.category) filter.$and = [{ $or: [{ category: String(q.category) }, { tags: String(q.category) }] }];
     if (q.sub) filter.subcategory = new RegExp(`^${escapeRegex(q.sub.slice(0, 40))}$`, "i");
     if (q.min != null || q.max != null) {
       filter.price = { ...(q.min != null ? { $gte: q.min } : {}), ...(q.max != null ? { $lte: q.max } : {}) };
@@ -217,6 +226,7 @@ export function toCard(p: ProductDTO, locale: Locale): ProductCardData {
     wholesalePrice: p.wholesalePrice && p.wholesalePrice > 0 ? p.wholesalePrice : undefined,
     wholesaleMinQty: p.wholesaleMinQty && p.wholesaleMinQty > 0 ? p.wholesaleMinQty : undefined,
     tiers: productTiers(p.priceTiers, p.price),
+    optionPrices: parseOptionPrices(p.optionPrices),
     customizable: Boolean(p.customizable),
     customType: p.customType || "apparel",
     category: p.category,

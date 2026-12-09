@@ -66,8 +66,9 @@ function ColorPreview({ src, color }: { src: string; color: string }) {
 }
 
 export function ProductCustomizer({
-  enabled, onToggle, value, onChange, basePrice, kind, color, type = "apparel",
+  enabled, onToggle, value, onChange, basePrice, kind, color, type = "apparel", uniform,
 }: {
+  uniform?: boolean;
   enabled: boolean;
   onToggle: (v: boolean) => void;
   value: Customization;
@@ -136,7 +137,7 @@ export function ProductCustomizer({
       {!enabled && slot && PHOTOS[kind]?.front && kind !== "jersey" && createPortal(<ColorPreview src={PHOTOS[kind]!.front!.src} color={color} />, slot)}
       {enabled && (
         <div className="mt-5 space-y-5 animate-fade-in">
-          {slot ? createPortal(<DesignStage kind={kind} color={color} placement={value.placement} value={value} onChange={set} es={es} />, slot) : <DesignStage kind={kind} color={color} placement={value.placement} value={value} onChange={set} es={es} />}
+          {slot ? createPortal(<DesignStage kind={kind} color={color} placement={value.placement} value={value} onChange={set} es={es} uniform={uniform} />, slot) : <DesignStage kind={kind} color={color} placement={value.placement} value={value} onChange={set} es={es} uniform={uniform} />}
 
           <fieldset>
             <legend className="mb-2 text-sm font-semibold">{es ? "Ubicación del diseño" : "Design placement"}</legend>

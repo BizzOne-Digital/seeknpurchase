@@ -30,8 +30,10 @@ const field = (side: Side): { art: "artworkUrl" | "backArtworkUrl"; text: "text"
 /** Placement that also prints the other side. */
 const WIDEN: Record<string, string> = { front: "front-back", back: "front-back", "left-chest": "front-back", "one-side": "both-sides" };
 
-export function DesignStage({ kind, color, placement, value, onChange, es }: {
+export function DesignStage({ kind, color, placement, value, onChange, es, uniform }: {
   kind: MockupKind; color: string; placement: string; value: Customization; onChange: (patch: Partial<Customization>) => void; es: boolean;
+  /** Jersey sold as a complete uniform: show matching shorts too. */
+  uniform?: boolean;
 }) {
   // Jerseys also show a side that only carries a name or number.
   const rosterSides: Side[] = kind === "jersey" ? [...(value.teamName || value.frontNumber ? ["front" as Side] : []), ...(value.backName || value.backNumber ? ["back" as Side] : [])] : [];
@@ -170,13 +172,16 @@ export function DesignStage({ kind, color, placement, value, onChange, es }: {
     return st.top === "text" ? [art, tx] : [tx, art];
   };
   // Team jersey names and numbers, in fixed jersey positions.
-  const roster = (s: Side) => {
-    if (kind !== "jersey") return null;
-    const area = PHOTOS.jersey?.[s]?.area;
+  const rosterLines = (s: Side) => {
     const lines = s === "front"
       ? [value.teamName && { t: value.teamName, y: 14, size: 13 }, value.frontNumber && { t: value.frontNumber, y: 44, size: 22 }]
       : [value.backName && { t: value.backName, y: 10, size: 12 }, value.backNumber && { t: value.backNumber, y: 46, size: 52 }];
-    const shown = lines.filter(Boolean) as { t: string; y: number; size: number }[];
+    return kind === "jersey" ? (lines.filter(Boolean) as { t: string; y: number; size: number }[]) : [];
+  };
+  const roster = (s: Side) => {
+    if (kind !== "jersey") return null;
+    const area = PHOTOS.jersey?.[s]?.area;
+    const shown = rosterLines(s);
     if (!area || !shown.length) return null;
     return (
       <div className="pointer-events-none absolute [container-type:inline-size]" style={{ left: `${area.x}%`, top: `${area.y}%`, width: `${area.w}%`, height: `${area.h}%` }}>
@@ -226,6 +231,9 @@ export function DesignStage({ kind, color, placement, value, onChange, es }: {
         art: st.url ? { url: st.url, x: st.art.x, y: st.art.y, size: st.art.size, ratio: st.ratio } : undefined,
         text: txt ? { label: txt, x: st.text.x, y: st.text.y, size: st.text.size } : undefined,
         top: st.top,
+        extras: kind === "jersey" && PHOTOS.jersey?.[s]?.area
+          ? { area: PHOTOS.jersey[s]!.area, font: FONTS[2].css, lines: rosterLines(s).map((l) => ({ label: l.t, y: l.y, size: l.size })) }
+          : undefined,
       };
     };
     return { front: one("front"), back: one("back") };
@@ -248,7 +256,7 @@ export function DesignStage({ kind, color, placement, value, onChange, es }: {
       )}
 
       {view3d && has3d ? (
-        <div className="relative mx-auto aspect-square w-full cursor-grab touch-none select-none overflow-hidden rounded-xl bg-gradient-to-b from-[#f6f6f4] to-[#e9e9e6] active:cursor-grabbing"
+        <div className="relative mx-auto aspect-square w-full max-w-[min(100%,68vh)] cursor-grab touch-none select-none overflow-hidden rounded-xl bg-gradient-to-b from-[#f6f6f4] to-[#e9e9e6] active:cursor-grabbing"
           role="img" aria-label={es ? "Vista 3D: arrastra para girar el producto" : "3D view: drag to turn the product"}
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); spin.current = { x: e.clientX, a: angle, id: e.pointerId }; }}
           onPointerMove={(e) => { const sp = spin.current; if (sp && sp.id === e.pointerId) setAngle(sp.a + (e.clientX - sp.x) * 0.6); }}
@@ -266,11 +274,14 @@ export function DesignStage({ kind, color, placement, value, onChange, es }: {
           {/* Floor shadow that narrows as the product turns side-on. */}
           <div aria-hidden className="pointer-events-none absolute bottom-[4%] left-1/2 h-[5%] -translate-x-1/2 rounded-[50%] bg-black/15 blur-md"
             style={{ width: `${30 + 30 * Math.abs(Math.cos((angle * Math.PI) / 180))}%` }} />
-          <Product3D kind={kind} color={color} white={white} dark={dark} faces={faces3d()} ink={textHex} font={font.css} bold={value.textBold !== false} angle={angle} />
+          <Product3D kind={kind} color={color} white={white} dark={dark} faces={faces3d()} ink={textHex} font={font.css} bold={value.textBold !== false} angle={angle}
+            shorts={uniform && kind === "jersey" && PHOTOS.shorts?.front && PHOTOS.shorts?.back
+              ? { front: { photo: PHOTOS.shorts.front.src, top: "art" }, back: { photo: PHOTOS.shorts.back.src, top: "art" } }
+              : undefined} />
           <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-xs text-slate-500">{es ? "Arrastra para girar el producto" : "Drag to turn the product"}</p>
         </div>
       ) : (
-      <div className="relative mx-auto aspect-square w-full overflow-hidden rounded-xl bg-[#f3f3f1]" onPointerDown={() => setSelected(null)}>
+      <div className="relative mx-auto aspect-square w-full max-w-[min(100%,68vh)] overflow-hidden rounded-xl bg-[#f3f3f1]" onPointerDown={() => setSelected(null)}>
         {photo || PHOTOS[kind]?.[active] ? face(active) : shape ? (
           <svg viewBox="0 0 400 400" className="absolute inset-0 h-full w-full" aria-hidden>
             <defs>
@@ -322,6 +333,18 @@ export function DesignStage({ kind, color, placement, value, onChange, es }: {
           <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-xs text-slate-500">{es ? "Sube una imagen o agrega texto para empezar." : "Upload an image or add text to start."}</p>
         )}
       </div>
+      )}
+      {uniform && kind === "jersey" && !view3d && PHOTOS.shorts?.front && (
+        <div className="flex items-center gap-3 rounded-lg border border-line bg-cream/60 p-2">
+          {(["front", "back"] as const).map((sd) => PHOTOS.shorts?.[sd] && (
+            <div key={sd} className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md bg-[#f3f3f1]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={PHOTOS.shorts[sd]!.src} alt="" className="absolute inset-0 h-full w-full object-contain" />
+              {!white && <div aria-hidden className="absolute inset-0" style={maskStyle(PHOTOS.shorts[sd]!.src)} />}
+            </div>
+          ))}
+          <p className="text-xs text-slate-600">{es ? "Uniforme completo: incluye shorts a juego en el mismo color." : "Complete uniform: includes matching shorts in the same color."}</p>
+        </div>
       )}
       <p className="text-center text-xs text-slate-500">
         {es ? "Arrastra para mover. Toca el diseño y usa el punto dorado para cambiar el tamaño. Fuera de la línea punteada no se imprime." : "Drag to move. Tap the design, then drag the gold dot to resize. Anything outside the dashed line is not printed."}

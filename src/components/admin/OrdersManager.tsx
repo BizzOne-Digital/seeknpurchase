@@ -17,7 +17,7 @@ type Order = {
   status: string; paymentStatus: string; fulfillmentStatus: string; paymentProvider: string; shippingMethod?: string; couponCode?: string; notes?: string;
   customerInfo: { firstName: string; lastName: string; email: string; phone?: string };
   shippingAddress: { address: string; apartment?: string; city: string; state: string; zip: string; country: string };
-  items: { slug: string; name: string; image: string; variant?: string; price: number; quantity: number }[];
+  items: { slug: string; name: string; image: string; variant?: string; price: number; quantity: number; customization?: Record<string, string | number | boolean | undefined> }[];
 };
 
 function OrderDetail({ order, onClose, onSaved }: { order: Order; onClose: () => void; onSaved: () => void }) {
@@ -58,7 +58,20 @@ function OrderDetail({ order, onClose, onSaved }: { order: Order; onClose: () =>
               <li key={i.slug + (i.variant || "")} className="flex items-center gap-3 p-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={normalizeImageUrl(i.image)} alt="" className="h-12 w-12 rounded bg-cream object-cover" />
-                <div className="flex-1"><p className="font-medium">{i.name}</p>{i.variant && <p className="text-xs text-slate-500">{i.variant}</p>}<p className="text-xs text-slate-500">{money(i.price)} × {i.quantity}</p></div>
+                <div className="flex-1">
+                  <p className="font-medium">{i.name}</p>
+                  {i.variant && <p className="text-xs text-slate-500">{i.variant.split(" | ")[0]}</p>}
+                  <p className="text-xs text-slate-500">{money(i.price)} × {i.quantity}</p>
+                  {i.customization && (
+                    <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 rounded bg-cream/70 p-2 text-[11px]">
+                      {([["placement", "Placement"], ["method", "Method"], ["teamName", "Team name"], ["frontNumber", "Front #"], ["backName", "Back name"], ["backNumber", "Back #"], ["text", "Front text"], ["backText", "Back text"], ["textColor", "Text color"], ["layout", "Position"], ["notes", "Notes"]] as const)
+                        .filter(([k]) => i.customization![k]).map(([k, l]) => <><dt key={k + "t"} className="font-semibold text-slate-600">{l}</dt><dd key={k + "d"} className="break-words">{String(i.customization![k])}</dd></>)}
+                      {(["artworkUrl", "backArtworkUrl"] as const).filter((k) => i.customization![k]).map((k) => (
+                        <><dt key={k + "t"} className="font-semibold text-slate-600">{k === "artworkUrl" ? "Front art" : "Back art"}</dt><dd key={k + "d"}><a href={String(i.customization![k])} target="_blank" rel="noreferrer" className="text-gold-700 underline">Open artwork</a></dd></>
+                      ))}
+                    </dl>
+                  )}
+                </div>
                 <span className="font-semibold">{money(i.price * i.quantity)}</span>
               </li>
             ))}
@@ -82,6 +95,7 @@ function OrderDetail({ order, onClose, onSaved }: { order: Order; onClose: () =>
           <div><label htmlFor="o-notes" className="label">Internal notes</label><textarea id="o-notes" rows={3} className="input" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></div>
         </div>
         <div className="flex justify-end gap-2 border-t border-line bg-cream px-6 py-4">
+          <a href={`/admin/print/orders/${order._id}`} target="_blank" rel="noreferrer" className="btn-outline mr-auto">Print order</a>
           <button onClick={onClose} className="btn-ghost">Close</button>
           <button onClick={save} disabled={saving} className="btn-primary">{saving && <Loader2 className="h-4 w-4 animate-spin" />}Save changes</button>
         </div>

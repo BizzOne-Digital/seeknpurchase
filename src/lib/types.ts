@@ -12,6 +12,7 @@ export type ProductDTO = {
   wholesalePrice?: number;
   wholesaleMinQty?: number;
   priceTiers?: string;
+  optionPrices?: string;
   cost?: number;
   customizable?: boolean;
   customType?: import("./customization").CustomType;
@@ -56,13 +57,14 @@ export type ProductCardData = {
   wholesalePrice?: number;
   wholesaleMinQty?: number;
   tiers?: import("./tiers").Tier[];
+  optionPrices?: import("./options").OptionPrices;
   customizable?: boolean;
   customType?: import("./customization").CustomType;
   category?: string;
   sku?: string;
 };
 
-export type CategoryDTO = { _id?: string; name: string; nameEs?: string; slug: string; description?: string; image?: string; active?: boolean; sortOrder?: number };
+export type CategoryDTO = { _id?: string; name: string; nameEs?: string; slug: string; description?: string; image?: string; active?: boolean; sortOrder?: number; seasonal?: boolean; featuredOnHome?: boolean };
 export type TestimonialDTO = { _id?: string; name: string; review: string; reviewEs?: string; rating: number; avatar?: string };
 export type FaqDTO = { _id?: string; questionEn: string; answerEn: string; questionEs?: string; answerEs?: string };
 export type BlogDTO = {

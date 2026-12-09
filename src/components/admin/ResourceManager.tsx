@@ -23,9 +23,13 @@ function Cell({ type, v, row }: { type?: string; v: unknown; row?: Doc }) {
       if (!m) return <span className="text-slate-400">—</span>;
       return <span className={m.pct < 20 ? "font-semibold text-red-600" : m.pct < 35 ? "font-semibold text-amber-600" : "font-semibold text-emerald-700"}>{m.pct}% <span className="font-normal text-slate-500">({formatMoney(m.profit)})</span></span>;
     }
-    case "image":
+    case "image": {
+      // Products often have no separate thumbnail: fall back to the first gallery image, then a placeholder.
+      const gallery = Array.isArray(row?.images) ? (row!.images as string[]).find(Boolean) : undefined;
+      const src = (v as string) || gallery || "";
       // eslint-disable-next-line @next/next/no-img-element
-      return <img src={normalizeImageUrl(v as string)} alt="" className="h-10 w-10 rounded-md bg-cream object-cover" />;
+      return <img src={normalizeImageUrl(src)} alt="" loading="lazy" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = normalizeImageUrl(""); }} className="h-10 w-10 rounded-md border border-line bg-cream object-cover" />;
+    }
     case "money":
       return <>{formatMoney(Number(v || 0))}</>;
     case "boolean":

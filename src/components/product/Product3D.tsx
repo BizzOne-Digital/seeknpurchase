@@ -10,6 +10,8 @@ export type Face3D = {
   art?: { url: string; x: number; y: number; size: number; ratio: number };
   text?: { label: string; x: number; y: number; size: number };
   top: "art" | "text";
+  /** Fixed text such as jersey names and numbers, placed in its own area (% of the square photo). */
+  extras?: { area: Area; lines: { label: string; y: number; size: number }[]; font: string };
 };
 
 type Props = {
@@ -22,6 +24,8 @@ type Props = {
   font: string; // css font-family
   bold: boolean;
   angle: number; // degrees, controlled by the parent
+  /** Matching shorts shown under the jersey (complete uniform). */
+  shorts?: Record<Side, Face3D>;
 };
 
 const TEX = 1024; // texture size
@@ -121,6 +125,20 @@ async function paintFace(face: Face3D, p: Pick<Props, "color" | "white" | "dark"
     if (face.top === "text") { await drawArt(); drawText(); } else { drawText(); await drawArt(); }
     g.restore();
   }
+  if (face.extras?.lines.length) {
+    const a = face.extras.area;
+    const ax = (a.x / 100) * TEX, ay = (a.y / 100) * TEX, aw = (a.w / 100) * TEX, ah = (a.h / 100) * TEX;
+    g.save();
+    g.globalCompositeOperation = "source-over";
+    g.fillStyle = p.ink;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    for (const l of face.extras.lines) {
+      g.font = `700 ${(l.size / 100) * aw}px ${face.extras.font}`;
+      g.fillText(l.label, ax + aw / 2, ay + (l.y / 100) * ah);
+    }
+    g.restore();
+  }
   return c;
 }
 
@@ -192,6 +210,95 @@ function buildGeometry(h: Float32Array, mirror = false) {
   return geo;
 }
 
+/** Wrap texture for the mug: the cup color with the front design laid around the side facing the camera. */
+async function paintMugWrap(face: Face3D, p: Pick<Props, "color" | "ink" | "font" | "bold">) {
+  const W = 2048, H = 1024;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d")!;
+  g.fillStyle = p.color;
+  g.fillRect(0, 0, W, H);
+  const a = face.area;
+  if (a) {
+    // The photo's print area becomes a band around the front of the mug (centre of the texture faces the camera).
+    const span = Math.min(0.9, (a.w / 100) * 0.95);
+    const aw = span * W, ah = H * 0.78, ax = W / 2 - aw / 2, ay = H * 0.11;
+    g.save();
+    g.beginPath(); g.rect(0, ay, W, ah); g.clip(); // whole band, so wide text is not cut at the edges
+    const drawArt = async () => {
+      if (!face.art?.url) return;
+      try {
+        const img = await loadImage(face.art.url);
+        const w = (face.art.size / 100) * aw;
+        const h = w / (img.naturalWidth / img.naturalHeight || face.art.ratio || 1);
+        g.drawImage(img, ax + (face.art.x / 100) * aw - w / 2, ay + (face.art.y / 100) * ah - h / 2, w, h);
+      } catch { /* missing image: skip */ }
+    };
+    const drawText = () => {
+      if (!face.text?.label) return;
+      g.fillStyle = p.ink;
+      g.font = `${p.bold ? 700 : 400} ${(face.text.size / 100) * aw}px ${p.font}`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(face.text.label, ax + (face.text.x / 100) * aw, ay + (face.text.y / 100) * ah);
+    };
+    if (face.top === "text") { await drawArt(); drawText(); } else { drawText(); await drawArt(); }
+    g.restore();
+  }
+  return c;
+}
+
+/** A real ceramic mug: open cylinder with wall thickness, inner floor, rounded rim, base and handle. */
+function makeMug(color: string) {
+  const group = new THREE.Group();
+  const R = 0.3, Hh = 0.7, wall = 0.018;
+  const glaze = () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.15 });
+  // Outer wall; thetaStart puts the texture centre (u = 0.5) facing the camera.
+  const outer = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.97, Hh, 128, 1, true, Math.PI, Math.PI * 2), glaze());
+  outer.name = "mug-outer";
+  const innerMat = glaze();
+  innerMat.color.set(color);
+  innerMat.side = THREE.BackSide;
+  const inner = new THREE.Mesh(new THREE.CylinderGeometry(R - wall, R * 0.97 - wall, Hh - 0.02, 96, 1, true), innerMat);
+  inner.position.y = 0.01;
+  inner.name = "mug-inner";
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(R * 0.97 - wall, 64), innerMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -Hh / 2 + 0.04;
+  const base = new THREE.Mesh(new THREE.CircleGeometry(R * 0.97, 64), glaze());
+  base.rotation.x = Math.PI / 2;
+  base.position.y = -Hh / 2;
+  (base.material as THREE.MeshPhysicalMaterial).color.set(color);
+  base.name = "mug-tint";
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R - wall / 2, wall / 2, 12, 128), glaze());
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = Hh / 2;
+  (rim.material as THREE.MeshPhysicalMaterial).color.set(color);
+  rim.name = "mug-tint";
+  // Handle: a C-shaped tube on the right side.
+  const handleCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(R - 0.01, 0.2, 0), new THREE.Vector3(R + 0.12, 0.19, 0), new THREE.Vector3(R + 0.17, 0.06, 0),
+    new THREE.Vector3(R + 0.16, -0.08, 0), new THREE.Vector3(R + 0.1, -0.17, 0), new THREE.Vector3(R - 0.01, -0.19, 0),
+  ]);
+  const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 64, 0.034, 20, false), glaze());
+  (handle.material as THREE.MeshPhysicalMaterial).color.set(color);
+  handle.name = "mug-tint";
+  group.add(outer, inner, floor, base, rim, handle);
+  group.rotation.x = 0.12; // slight top-down view so the opening is visible
+  group.scale.setScalar(1.05);
+  return { group, outer };
+}
+
+/** Frees GPU memory of everything inside a group before it is rebuilt. */
+function disposeTree(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    m.geometry?.dispose();
+    const mats = (Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) as THREE.MeshStandardMaterial[];
+    for (const mat of mats) { mat.map?.dispose(); mat.dispose(); }
+  });
+}
+
 function makeHanger() {
   const wood = new THREE.MeshStandardMaterial({ color: 0xb98552, roughness: 0.55 });
   const wire = new THREE.MeshStandardMaterial({ color: 0xbdbdbd, roughness: 0.3, metalness: 0.8 });
@@ -210,7 +317,7 @@ export default function Product3D(props: Props) {
   const host = useRef<HTMLDivElement>(null);
   const three = useRef<{
     renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; body: THREE.Group;
-    front?: THREE.Mesh; back?: THREE.Mesh; kind?: MockupKind; photo?: string;
+    front?: THREE.Mesh; back?: THREE.Mesh; shortsFront?: THREE.Mesh; shortsBack?: THREE.Mesh; kind?: MockupKind; photo?: string;
   } | null>(null);
   const angle = useRef(props.angle);
   angle.current = props.angle;
@@ -276,35 +383,86 @@ export default function Product3D(props: Props) {
   }, []);
 
   // Rebuild geometry when the product changes; repaint textures when the design or color changes.
-  const { kind, faces, color, white, dark, ink, font, bold } = props;
-  const sig = JSON.stringify({ faces, color, ink, font, bold });
+  const { kind, faces, color, white, dark, ink, font, bold, shorts } = props;
+  const sig = JSON.stringify({ faces, color, ink, font, bold, shorts });
   useEffect(() => {
     let cancelled = false;
     const t = three.current;
     if (!t) return;
     (async () => {
-      const photos = `${faces.front.photo}|${faces.back.photo}`;
+      const photos = `${faces.front.photo}|${faces.back.photo}|${shorts ? shorts.front.photo : ""}`;
+      if (kind === "cup") {
+        if (t.kind !== kind) {
+          disposeTree(t.body);
+          t.body.clear();
+          const mug = makeMug(color);
+          t.body.add(mug.group);
+          t.front = mug.outer;
+          t.back = undefined;
+          t.body.position.y = 0;
+          t.body.scale.setScalar(1);
+          t.kind = kind;
+          t.photo = photos;
+        }
+        // Keep the glaze color in step with the chosen cup color.
+        t.body.traverse((o) => { if (o.name === "mug-tint" || o.name === "mug-inner") ((o as THREE.Mesh).material as THREE.MeshPhysicalMaterial).color.set(color); });
+        const wrap = await paintMugWrap(faces.front, { color, ink, font, bold });
+        if (cancelled || !t.front) return;
+        const tex = new THREE.CanvasTexture(wrap);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = t.renderer.capabilities.getMaxAnisotropy();
+        const m = t.front.material as THREE.MeshPhysicalMaterial;
+        m.map?.dispose();
+        m.map = tex;
+        m.needsUpdate = true;
+        return;
+      }
       if (t.kind !== kind || t.photo !== photos) {
         const hf = await heightmap(faces.front.photo, kind);
         if (cancelled) return;
+        disposeTree(t.body);
         t.body.clear();
-        const mat = () => new THREE.MeshStandardMaterial({ roughness: kind === "cup" ? 0.25 : 0.92, metalness: 0, alphaTest: 0.2 });
+        const mat = () => new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, alphaTest: 0.2 });
         t.front = new THREE.Mesh(buildGeometry(hf), mat());
         // The back uses the front's outline mirrored (what you see from behind), turned round so it bulges out behind.
         // Both shells then meet exactly at the edges.
         t.back = new THREE.Mesh(buildGeometry(hf, true), mat());
         t.back.rotation.y = Math.PI;
         t.body.add(t.front, t.back);
-        const hanging = kind === "tee" || kind === "sweatshirt" || kind === "hoodie";
+        const hanging = kind === "tee" || kind === "sweatshirt" || kind === "hoodie" || kind === "jersey" || kind === "polo";
         if (hanging) t.body.add(makeHanger());
         t.body.position.y = hanging ? -0.06 : 0;
+        t.shortsFront = undefined; t.shortsBack = undefined;
+        if (shorts) {
+          // Complete uniform: matching shorts hang below the jersey, and the whole set is scaled to fit.
+          const hs = await heightmap(shorts.front.photo, "shorts");
+          if (cancelled) return;
+          const set = new THREE.Group();
+          t.shortsFront = new THREE.Mesh(buildGeometry(hs), mat());
+          t.shortsBack = new THREE.Mesh(buildGeometry(hs, true), mat());
+          t.shortsBack.rotation.y = Math.PI;
+          set.add(t.shortsFront, t.shortsBack);
+          set.scale.setScalar(0.78);
+          set.position.y = -0.86;
+          t.body.add(set);
+          t.body.scale.setScalar(0.62);
+          t.body.position.y = 0.24;
+        } else {
+          t.body.scale.setScalar(1);
+        }
         t.kind = kind;
         t.photo = photos;
       }
       const opts = { color, white, dark, ink, font, bold };
-      const [fc, bc] = await Promise.all([paintFace(faces.front, opts), paintFace(faces.back, opts, faces.front.photo)]);
+      const [fc, bc, sf, sb] = await Promise.all([
+        paintFace(faces.front, opts), paintFace(faces.back, opts, faces.front.photo),
+        shorts ? paintFace(shorts.front, opts) : null, shorts ? paintFace(shorts.back, opts, shorts.front.photo) : null,
+      ]);
       if (cancelled || !t.front || !t.back) return;
-      for (const [mesh, canvas] of [[t.front, fc], [t.back, bc]] as const) {
+      const pairs: [THREE.Mesh, HTMLCanvasElement][] = [[t.front, fc], [t.back, bc]];
+      if (t.shortsFront && sf) pairs.push([t.shortsFront, sf]);
+      if (t.shortsBack && sb) pairs.push([t.shortsBack, sb]);
+      for (const [mesh, canvas] of pairs) {
         const tex = new THREE.CanvasTexture(canvas);
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = t.renderer.capabilities.getMaxAnisotropy();

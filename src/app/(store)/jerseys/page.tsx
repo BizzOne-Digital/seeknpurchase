@@ -3,7 +3,10 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { getDictionary } from "@/lib/i18n/server";
-import { SPORTS, sportHref } from "@/lib/sports";
+import { JERSEY_CATEGORY, SPORTS, sportHref } from "@/lib/sports";
+import { queryProducts } from "@/lib/data";
+
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Custom Team Jerseys",
@@ -14,6 +17,18 @@ export const metadata: Metadata = {
 export default async function JerseysPage() {
   const { locale } = await getDictionary();
   const es = locale === "es";
+  // Sports with one jersey open that product's designer directly; sports with none are hidden.
+  const { items } = await queryProducts({ category: JERSEY_CATEGORY, perPage: 200 });
+  const bySport = new Map<string, string[]>();
+  for (const p of items) {
+    const k = (p.subcategory || "").toLowerCase();
+    bySport.set(k, [...(bySport.get(k) || []), p.slug]);
+  }
+  const sports = SPORTS.filter((s) => bySport.get(s.slug)?.length);
+  const hrefFor = (slug: string) => {
+    const list = bySport.get(slug) || [];
+    return list.length === 1 ? `/products/${list[0]}` : sportHref(slug);
+  };
   return (
     <>
       <section className="bg-navy text-white">
@@ -29,9 +44,9 @@ export default async function JerseysPage() {
       <section className="container py-10 md:py-12" aria-labelledby="sports-heading">
         <h2 id="sports-heading" className="h-section mb-8">{es ? "Elige tu Deporte" : "Shop by Sport"}</h2>
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {SPORTS.map((s) => (
+          {sports.map((s) => (
             <li key={s.slug}>
-              <Link href={sportHref(s.slug)} className="card group flex h-full flex-col overflow-hidden text-center transition hover:border-navy hover:shadow-soft">
+              <Link href={hrefFor(s.slug)} className="card group flex h-full flex-col overflow-hidden text-center transition hover:border-navy hover:shadow-soft">
                 <span className="relative block aspect-square bg-cream">
                   <SmartImage src={`/images/sports/${s.slug}.webp`} alt={es ? `Uniforme de ${s.es}` : `${s.en} uniform`} fill sizes="(max-width:640px) 50vw, 25vw" className="object-cover transition duration-500 group-hover:scale-105" />
                 </span>

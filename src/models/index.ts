@@ -67,6 +67,7 @@ const ProductSchema = new Schema(
     customType: { type: String, enum: ["apparel", "tote", "cup", "cap", "shorts", "phonecase"], default: "apparel" },
     cost: { type: Number, min: 0 },
     priceTiers: { type: String, default: "" }, // quantity discounts, e.g. "10=12.99, 25=11.49"
+    optionPrices: { type: String, default: "" }, // extra cost per option, e.g. "Uniform (Top + Shorts)=12, Long Sleeve=3"
     stock: { type: Number, default: 0 },
     lowStockThreshold: { type: Number, default: 5 },
     featured: { type: Boolean, default: false, index: true },
@@ -103,6 +104,8 @@ const CategorySchema = new Schema(
     image: String,
     active: { type: Boolean, default: true },
     sortOrder: { type: Number, default: 0 },
+    seasonal: { type: Boolean, default: false }, // holiday collection (Christmas, Valentine's Day...)
+    featuredOnHome: { type: Boolean, default: false }, // the seasonal collection the homepage Seasonal Sale opens
   },
   opts,
 );
@@ -196,6 +199,18 @@ const ClipArtSchema = new Schema(
   opts,
 );
 export const ClipArt = m("ClipArt", ClipArtSchema);
+
+/** Clip art categories managed in admin (names are unique; archived ones are hidden from customers). */
+const ClipArtCategorySchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true, unique: true },
+    slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    active: { type: Boolean, default: true },
+    sortOrder: { type: Number, default: 0 },
+  },
+  opts,
+);
+export const ClipArtCategory = m("ClipArtCategory", ClipArtCategorySchema);
 
 const BlogPostSchema = new Schema(
   {

@@ -14,6 +14,7 @@ import { ProductCustomizer, cleanCustomization, defaultCustom, validateCustomiza
 import Link from "next/link";
 import { SizeGuideButton } from "./SizeGuideButton";
 import type { Tier } from "@/lib/tiers";
+import { optionCharge, selectedValues, sizesForGender } from "@/lib/options";
 
 export function QtyStepper({ value, onChange, max = 99, min = 1, size = "md" }: { value: number; onChange: (n: number) => void; max?: number; min?: number; size?: "sm" | "md" }) {
   const { t } = useI18n();
@@ -41,7 +42,7 @@ export function QtyStepper({ value, onChange, max = 99, min = 1, size = "md" }: 
 }
 
 export function AddToCartPanel({ p, onAdded, compact }: { p: ProductCardData; onAdded?: () => void; compact?: boolean }) {
-  const { add, toggleWish, inWishlist, setCartOpen } = useStore();
+  const { add, toggleWish, inWishlist, setCartOpen, money } = useStore();
   const { t, locale } = useI18n();
   const { toast } = useToast();
   const router = useRouter();
@@ -61,6 +62,13 @@ export function AddToCartPanel({ p, onAdded, compact }: { p: ProductCardData; on
   const colorVariant = variants.find((v) => /colou?r/i.test(v.name));
   // Custom products: enter a quantity for every size at once (team and bulk orders).
   const sizeVariant = p.customizable && !compact ? variants.find((v) => /^(size|talla)$/i.test(v.name)) : undefined;
+  const genderVariant = variants.find((v) => /^(gender|género)$/i.test(v.name));
+  const styleVariant = variants.find((v) => /^(style|estilo)$/i.test(v.name));
+  const sizeOf = variants.find((v) => /^(size|talla)$/i.test(v.name));
+  const gender = genderVariant ? sel[genderVariant.name] : undefined;
+  // Youth only gets youth sizes, Men's/Women's only adult sizes.
+  const sizeOptions = sizeOf ? sizesForGender(sizeOf.options, gender) : [];
+  const optionExtra = optionCharge(p.optionPrices, selectedValues(sel));
   const [sizeQty, setSizeQty] = useState<Record<string, number>>({});
   const gridTotal = Object.values(sizeQty).reduce((n, q) => n + q, 0);
   const totalQty = sizeVariant ? gridTotal : qty;
@@ -68,7 +76,7 @@ export function AddToCartPanel({ p, onAdded, compact }: { p: ProductCardData; on
   const tierFields = p.tiers?.length ? { tiers: p.tiers, basePrice: p.price } : {};
   const doAdd = (): boolean => {
     if (sizeVariant) {
-      const sizes = sizeVariant.options.filter((o) => (sizeQty[o] || 0) > 0);
+      const sizes = sizeOptions.filter((o) => (sizeQty[o] || 0) > 0);
       if (!sizes.length) {
         setErr(locale === "es" ? "Ingresa la cantidad de al menos una talla" : "Enter a quantity for at least one size");
         return false;
@@ -93,12 +101,13 @@ export function AddToCartPanel({ p, onAdded, compact }: { p: ProductCardData; on
       const c = cleanCustomization(custom);
       const variant = [baseVariant, customizationSummary(c)].filter(Boolean).join(" | ");
       setErr("");
-      const extra = customizationPrice(c, p.customType) ?? 0;
+      const extra = (customizationPrice(c, p.customType) ?? 0) + optionCharge(p.optionPrices, selectedValues(sel));
       add({ slug: p.slug, title: p.title, image: p.image, price: p.price + extra, stock: p.stock, variant, baseVariant, custom: c, ...tierFields, extra }, qty);
       return true;
     }
     setErr("");
-    add({ slug: p.slug, title: p.title, image: p.image, price: p.price, stock: p.stock, variant: baseVariant, ...tierFields }, qty);
+    const extra = optionCharge(p.optionPrices, selectedValues(sel));
+    add({ slug: p.slug, title: p.title, image: p.image, price: p.price + extra, stock: p.stock, variant: baseVariant, ...tierFields, ...(extra ? { extra } : {}) }, qty);
     return true;
   };
 
@@ -110,8 +119,9 @@ export function AddToCartPanel({ p, onAdded, compact }: { p: ProductCardData; on
             {locale === "es" ? "Tallas y cantidades" : "Enter Sizes & Quantities"}
             <SizeGuideButton es={locale === "es"} />
           </legend>
+          {genderVariant && !gender && <p className="mb-2 text-xs text-slate-500">{locale === "es" ? "Elige primero el género para ver las tallas." : "Choose a gender first to see its sizes."}</p>}
           <div className="flex flex-wrap gap-2">
-            {v.options.map((o) => (
+            {(genderVariant && !gender ? [] : sizeOptions).map((o) => (
               <label key={o} className="flex w-[60px] flex-col items-center gap-1 text-xs font-semibold">
                 <input inputMode="numeric" aria-label={`${o} ${locale === "es" ? "cantidad" : "quantity"}`} value={sizeQty[o] || ""} placeholder="0"
                   onChange={(e) => { const n = Math.min(99, parseInt(e.target.value.replace(/\D/g, ""), 10) || 0); setSizeQty((q) => ({ ...q, [o]: n })); setErr(""); }}
@@ -143,12 +153,19 @@ export function AddToCartPanel({ p, onAdded, compact }: { p: ProductCardData; on
               >
                 <span className="h-8 w-8 rounded-full border border-black/15 shadow-inner" style={{ backgroundColor: colorHex(o) }} />
               </button>
-            )) : v.options.map((o) => (
+            )) : (v === sizeOf ? sizeOptions : v.options).map((o) => (
               <button
                 key={o}
                 type="button"
                 aria-pressed={sel[v.name] === o}
-                onClick={() => setSel((s) => ({ ...s, [v.name]: o }))}
+                onClick={() => {
+                  setSel((s) => {
+                    const next = { ...s, [v.name]: o };
+                    if (v === genderVariant && sizeOf && next[sizeOf.name] && !sizesForGender(sizeOf.options, o).includes(next[sizeOf.name])) delete next[sizeOf.name];
+                    return next;
+                  });
+                  if (v === genderVariant) setSizeQty((q) => Object.fromEntries(Object.entries(q).filter(([sz]) => sizesForGender(sizeOf?.options || [], o).includes(sz))));
+                }}
                 className={cn(
                   "min-w-[44px] rounded-md border px-3 py-2 text-sm transition",
                   sel[v.name] === o ? "border-navy bg-navy text-white" : "border-line hover:border-navy",
@@ -160,8 +177,11 @@ export function AddToCartPanel({ p, onAdded, compact }: { p: ProductCardData; on
           </div>
         </fieldset>
       ))}
+      {optionExtra > 0 && (
+        <p className="rounded-lg bg-cream px-3 py-2 text-sm text-navy">{locale === "es" ? "Opciones seleccionadas" : "Selected options"}: <b>+{money(optionExtra)}</b> {locale === "es" ? "por unidad" : "per item"}</p>
+      )}
       {p.customizable && !out && (
-        <ProductCustomizer enabled={customOn} onToggle={setCustomOn} value={custom} onChange={setCustom} basePrice={p.price} type={p.customType} kind={mockupKind(p.slug, p.customType)}
+        <ProductCustomizer uniform={Boolean(styleVariant && /uniform/i.test(sel[styleVariant.name] || ""))} enabled={customOn} onToggle={setCustomOn} value={custom} onChange={setCustom} basePrice={p.price} type={p.customType} kind={mockupKind(p.slug, p.customType)}
           color={colorHex(sel[colorVariant?.name || ""] || colorVariant?.options[0])} />
       )}
       {err && <p className="field-error" role="alert">{err}</p>}

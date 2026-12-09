@@ -40,7 +40,8 @@ export async function ShopPage({ searchParams }: { searchParams: ShopSearchParam
     perPage: 12,
   };
   const [{ items, total, page, pages }, categories] = await Promise.all([queryProducts(q), getCategories()]);
-  const cats = categories.map((c) => ({ slug: c.slug, name: (locale === "es" && c.nameEs) || c.name }));
+  // Seasonal collections have their own page (/seasonal), so they stay out of the category filter unless one is open.
+  const cats = categories.filter((c) => !c.seasonal || c.slug === q.category).map((c) => ({ slug: c.slug, name: (locale === "es" && c.nameEs) || c.name }));
   const activeCat = categories.find((c) => c.slug === q.category);
   const title = q.q
     ? `“${q.q}”`
@@ -103,7 +104,7 @@ export async function ShopPage({ searchParams }: { searchParams: ShopSearchParam
       {str(searchParams.view) === "collections" && (
         <section className="container pt-10" aria-label={t.nav.collections}>
           <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {categories.map((c) => (
+            {categories.filter((c) => !c.seasonal).map((c) => (
               <li key={c.slug}>
                 <Link href={`/shop?category=${c.slug}`} className="group relative block aspect-[4/3] overflow-hidden rounded-xl">
                   <SmartImage src={c.image} alt={c.name} fill sizes="25vw" className="object-cover transition duration-500 group-hover:scale-105" />

@@ -2,18 +2,19 @@ import "server-only";
 import type { Model } from "mongoose";
 import {
   BlogPost, BookingRequest, Category, ContactSubmission, Coupon, FAQ, NewsletterSubscriber, Page, Product, Review, Service,
-  SpecialOffer, TeamMember, Testimonial, ClipArt,
+  SpecialOffer, TeamMember, Testimonial, ClipArt, ClipArtCategory,
 } from "@/models";
 import { RESOURCES, type ResourceDef } from "./resources";
 import { HttpError } from "@/lib/api";
 import { slugify } from "@/lib/utils";
 import { formatTiers, parseTiers } from "@/lib/tiers";
+import { formatOptionPrices, parseOptionPrices } from "@/lib/options";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const MODELS: Record<string, Model<any>> = {
   products: Product, categories: Category, reviews: Review, testimonials: Testimonial, blogs: BlogPost, faqs: FAQ, team: TeamMember,
   services: Service, pages: Page, offers: SpecialOffer, coupons: Coupon, bookings: BookingRequest, contacts: ContactSubmission,
-  newsletter: NewsletterSubscriber, cliparts: ClipArt,
+  newsletter: NewsletterSubscriber, cliparts: ClipArt, clipartCategories: ClipArtCategory,
 };
 
 export function getResource(key: string): { def: ResourceDef; model: Model<any> } { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -102,6 +103,7 @@ export function sanitize(def: ResourceDef, input: Record<string, unknown>, parti
     if (!s) throw new HttpError(422, `${f.label} is required`);
     out[f.name] = s;
   }
+  if (typeof out.optionPrices === "string") out.optionPrices = formatOptionPrices(parseOptionPrices(out.optionPrices));
   if (typeof out.priceTiers === "string") out.priceTiers = /^\s*none\s*$/i.test(out.priceTiers) ? "none" : formatTiers(parseTiers(out.priceTiers));
   return out;
 }

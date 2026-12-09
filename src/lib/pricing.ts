@@ -4,6 +4,7 @@ import { Coupon, Product } from "@/models";
 import { getSettings } from "./data";
 import { HttpError } from "./api";
 import { productTiers, tierUnit } from "./tiers";
+import { isYouthSize, optionCharge, parseOptionPrices, selectedValues, sizesForGender } from "./options";
 import {
   DEFAULT_WHOLESALE_MIN, RETAIL_MAX_QTY, TEXT_COLORS, WHOLESALE_MAX_QTY, customizationPrice, customizationSummary, type CustomType, type Customization,
 } from "./customization";
@@ -56,6 +57,12 @@ export async function priceCart(lines: CartLine[], opts: { couponCode?: string; 
     if ((p.stock ?? 0) < used) throw new HttpError(409, `Only ${p.stock ?? 0} left in stock for "${p.name}".`);
 
     let unit = tierUnit(p.price, productTiers(p.priceTiers, p.price), retailTotals.get(p.slug) ?? 0);
+    // Variant rules: youth sizes only with Youth, and extra cost for priced options (e.g. complete uniform).
+    const pairs = Object.fromEntries(String(l.variant || "").split(",").map((x) => x.split(":").map((y) => y.trim())).filter((x) => x.length >= 2 && x[0]).map(([k, ...v]) => [k.toLowerCase(), v.join(":")]));
+    const gender = pairs.gender, size = pairs.size;
+    if (gender && size && sizesForGender([size, isYouthSize(size) ? "M" : "YM"], gender).indexOf(size) === -1)
+      throw new HttpError(400, `Size ${size} is not available for ${gender} on "${p.name}".`);
+    unit += optionCharge(parseOptionPrices(p.optionPrices), selectedValues(String(l.variant || "")));
     if (wholesale) {
       if (!p.wholesalePrice || p.wholesalePrice <= 0) throw new HttpError(400, `"${p.name}" is no longer available at wholesale pricing.`);
       const min = p.wholesaleMinQty || DEFAULT_WHOLESALE_MIN;
