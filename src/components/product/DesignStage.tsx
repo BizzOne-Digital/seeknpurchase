@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { webglAvailable, type Face3D } from "./Product3D";
+import { MODELLED, webglAvailable, type Face3D } from "./Product3D";
 import { ClipArtPicker } from "./ClipArtPicker";
 import { ArrowDownToLine, ArrowUpToLine, Box as Cube, Crosshair, ImagePlus, Loader2, Trash2, Type } from "lucide-react";
 import { FONTS, TEXT_COLORS, CUSTOM_TEXT_MAX, type Customization } from "@/lib/customization";
@@ -216,7 +216,8 @@ export function DesignStage({ kind, color, placement, value, onChange, es, unifo
   };
 
   const PH = PHOTOS[kind];
-  const has3d = gpu && Boolean(PH?.front && PH?.back);
+  // Shape-from-photo products need both photos; modelled products (cup, phone case, tote, cap) only the front.
+  const has3d = gpu && Boolean(PH?.front && (PH?.back || MODELLED.includes(kind)));
   const hanger = kind === "tee" || kind === "sweatshirt" || kind === "hoodie";
   const shade = Math.min(0.45, Math.abs(Math.sin((angle * Math.PI) / 180)) * 0.22);
   const tabs = [...sides.map((s) => ({ key: s as string, label: sideLabel(s), dot: hasArt(s) })), ...(has3d ? [{ key: "3d", label: "3D", dot: false }] : [])];
@@ -226,8 +227,8 @@ export function DesignStage({ kind, color, placement, value, onChange, es, unifo
       const st = state[s];
       const txt = logoOnly ? "" : (value[field(s).text] as string | undefined)?.trim();
       return {
-        photo: PH![s]!.src,
-        area: photoFor(kind, placement, s)?.area,
+        photo: (PH![s] ?? PH!.front)!.src,
+        area: photoFor(kind, placement, s)?.area ?? (PH![s] ? undefined : photoFor(kind, placement, "front")?.area),
         art: st.url ? { url: st.url, x: st.art.x, y: st.art.y, size: st.art.size, ratio: st.ratio } : undefined,
         text: txt ? { label: txt, x: st.text.x, y: st.text.y, size: st.text.size } : undefined,
         top: st.top,

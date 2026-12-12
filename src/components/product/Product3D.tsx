@@ -37,7 +37,7 @@ const SHAPE: Record<MockupKind, { depth: number; reach: number }> = {
   tee: { depth: 0.075, reach: 0.11 },
   jersey: { depth: 0.075, reach: 0.11 },
   polo: { depth: 0.075, reach: 0.11 },
-  shorts: { depth: 0.07, reach: 0.12 },
+  shorts: { depth: 0.05, reach: 0.12 },
   phonecase: { depth: 0.03, reach: 0.06 },
   sweatshirt: { depth: 0.085, reach: 0.12 },
   hoodie: { depth: 0.09, reach: 0.12 },
@@ -289,6 +289,137 @@ function makeMug(color: string) {
   return { group, outer };
 }
 
+/** Products with their own 3D model instead of a shape built from the photo. */
+export const MODELLED: MockupKind[] = ["cup", "phonecase", "tote", "cap"];
+
+const texFrom = (canvas: HTMLCanvasElement, r: THREE.WebGLRenderer) => {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = r.capabilities.getMaxAnisotropy();
+  return t;
+};
+
+/** Cuts a part of a painted square face (in % of the photo) into its own canvas. */
+function crop(src: HTMLCanvasElement, x: number, y: number, w: number, h: number) {
+  const c = document.createElement("canvas");
+  c.width = Math.round((w / 100) * TEX); c.height = Math.round((h / 100) * TEX);
+  c.getContext("2d")!.drawImage(src, (x / 100) * TEX, (y / 100) * TEX, c.width, c.height, 0, 0, c.width, c.height);
+  return c;
+}
+
+function roundedRect(w: number, h: number, r: number) {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2 + r, -h / 2);
+  s.lineTo(w / 2 - r, -h / 2); s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+  s.lineTo(w / 2, h / 2 - r); s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+  s.lineTo(-w / 2 + r, h / 2); s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
+  s.lineTo(-w / 2, -h / 2 + r); s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+  return s;
+}
+
+/** Slim phone case: rounded shell with raised edges; the printed back (from the photo, camera cut-out included) faces the camera. */
+function makePhoneCase(color: string, back: HTMLCanvasElement, r: THREE.WebGLRenderer) {
+  const group = new THREE.Group();
+  const W = 0.44, H = 0.84, D = 0.05;
+  const shellMat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.55, clearcoat: 0.3 });
+  shellMat.name = "tint";
+  const shell = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedRect(W, H, 0.07), { depth: D, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 6, curveSegments: 24 }), shellMat);
+  shell.position.z = -D / 2;
+  // Screen side: dark glass set into the raised edge.
+  const screen = new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(W - 0.035, H - 0.035, 0.06), 24), new THREE.MeshPhysicalMaterial({ color: 0x0d0f14, roughness: 0.08, clearcoat: 1 }));
+  screen.position.z = -D / 2 - 0.013;
+  screen.rotation.y = Math.PI;
+  // Printed back: the photo of the case back, cropped to the case.
+  const art = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.02, H + 0.02), new THREE.MeshStandardMaterial({ map: texFrom(crop(back, 28.5, 9.5, 42, 80.5), r), transparent: true, alphaTest: 0.3, roughness: 0.45 }));
+  art.position.z = D / 2 + 0.0135;
+  group.add(shell, screen, art);
+  group.scale.setScalar(1.1);
+  return group;
+}
+
+/** Canvas tote: flat bag with some thickness; front and back are the real photos (handles included). */
+function makeTote(color: string, front: HTMLCanvasElement, back: HTMLCanvasElement, r: THREE.WebGLRenderer) {
+  const group = new THREE.Group();
+  const D = 0.05;
+  const face = (c: HTMLCanvasElement) => new THREE.MeshStandardMaterial({ map: texFrom(c, r), transparent: true, alphaTest: 0.35, roughness: 0.95, side: THREE.DoubleSide });
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), face(front));
+  f.position.z = D / 2 + 0.001;
+  const b = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), face(back));
+  b.position.z = -D / 2 - 0.001;
+  b.rotation.y = Math.PI;
+  // Bag body between the two faces (photo body: x 16.5-82.5%, y 36-98%), so the sides show the canvas thickness.
+  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
+  bodyMat.name = "tint";
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.6, D), bodyMat);
+  body.position.set(-0.005, 0.5 - 0.67, 0);
+  group.add(body, f, b);
+  return group;
+}
+
+/** Baseball cap: six-panel crown, top button and a curved brim; the design sits on the front panel. */
+function makeCap(color: string, crown: HTMLCanvasElement, r: THREE.WebGLRenderer) {
+  const group = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ map: texFrom(crown, r), roughness: 0.9 });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 96, 48, 0, Math.PI * 2, 0, Math.PI / 2), mat);
+  dome.scale.set(1, 0.85, 1.08);
+  const tint = () => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide }); m.name = "tint"; return m; };
+  const inner = new THREE.Mesh(new THREE.SphereGeometry(0.355, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), tint());
+  inner.scale.copy(dome.scale);
+  (inner.material as THREE.MeshStandardMaterial).side = THREE.BackSide;
+  const button = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 12), tint());
+  button.position.y = 0.36 * 0.85;
+  // Brim: half-ellipse, gently curved and tilted down at the front.
+  const brimShape = new THREE.Shape();
+  brimShape.absellipse(0, 0, 0.34, 0.33, 0, Math.PI, false, 0);
+  const brimGeo = new THREE.ExtrudeGeometry(brimShape, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 48 });
+  const pos = brimGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) + 0.035 * (pos.getX(i) / 0.34) ** 2); // curve the sides down
+  brimGeo.computeVertexNormals();
+  const brim = new THREE.Mesh(brimGeo, tint());
+  brim.rotation.x = Math.PI / 2 + 0.1; // lies flat, pointing forward and a little down
+  brim.position.set(0, 0.035, 0.24); // back edge tucked under the crown
+  group.add(dome, inner, button, brim);
+  group.position.y = -0.12;
+  group.rotation.x = 0.22; // a little from above, like the product photo
+  group.scale.setScalar(1.25);
+  return group;
+}
+
+/** Crown texture for the cap: color, panel seams and the front design (sphere u = 0.25 faces the camera). */
+async function paintCapCrown(face: Face3D, p: Pick<Props, "color" | "ink" | "font" | "bold">) {
+  const W = 2048, H = 1024;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d")!;
+  g.fillStyle = p.color; g.fillRect(0, 0, W, H);
+  g.strokeStyle = "rgba(0,0,0,0.12)"; g.lineWidth = 4;
+  for (let i = 0; i < 6; i++) { const x = ((0.25 + 1 / 12 + i / 6) % 1) * W; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  const a = face.area;
+  if (a) {
+    const aw = W * 0.2, ah = H * 0.5, ax = 0.25 * W - aw / 2, ay = H * 0.48; // front panel, above the brim
+    g.save();
+    g.beginPath(); g.rect(ax - aw * 0.2, ay, aw * 1.4, ah); g.clip();
+    const drawArt = async () => {
+      if (!face.art?.url) return;
+      try {
+        const img = await loadImage(face.art.url);
+        const w = (face.art.size / 100) * aw, h = w / (img.naturalWidth / img.naturalHeight || face.art.ratio || 1);
+        g.drawImage(img, ax + (face.art.x / 100) * aw - w / 2, ay + (face.art.y / 100) * ah - h / 2, w, h);
+      } catch { /* missing image: skip */ }
+    };
+    const drawText = () => {
+      if (!face.text?.label) return;
+      g.fillStyle = p.ink;
+      g.font = `${p.bold ? 700 : 400} ${(face.text.size / 100) * aw}px ${p.font}`;
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(face.text.label, ax + (face.text.x / 100) * aw, ay + (face.text.y / 100) * ah);
+    };
+    if (face.top === "text") { await drawArt(); drawText(); } else { drawText(); await drawArt(); }
+    g.restore();
+  }
+  return c;
+}
+
 /** Frees GPU memory of everything inside a group before it is rebuilt. */
 function disposeTree(root: THREE.Object3D) {
   root.traverse((o) => {
@@ -417,7 +548,27 @@ export default function Product3D(props: Props) {
         m.needsUpdate = true;
         return;
       }
-      if (t.kind !== kind || t.photo !== photos) {
+      if (kind === "phonecase" || kind === "tote" || kind === "cap") {
+        // Rebuilt on every change: these models are small, and their printed faces are part of the build.
+        const opts = { color, white, dark, ink, font, bold };
+        let group: THREE.Group;
+        if (kind === "phonecase") group = makePhoneCase(color, await paintFace(faces.front, opts), t.renderer);
+        else if (kind === "tote") {
+          const [f, b] = await Promise.all([paintFace(faces.front, opts), paintFace(faces.back, opts)]);
+          group = makeTote(color, f, b, t.renderer);
+        } else group = makeCap(color, await paintCapCrown(faces.front, { color, ink, font, bold }), t.renderer);
+        if (cancelled) { disposeTree(group); return; }
+        disposeTree(t.body);
+        t.body.clear();
+        t.body.add(group);
+        t.body.position.y = 0;
+        t.body.scale.setScalar(1);
+        t.front = undefined; t.back = undefined;
+        t.kind = kind;
+        t.photo = photos;
+        return;
+      }
+      if (t.kind !== kind || t.photo !== photos || !t.front) {
         const hf = await heightmap(faces.front.photo, kind);
         if (cancelled) return;
         disposeTree(t.body);
@@ -429,7 +580,7 @@ export default function Product3D(props: Props) {
         t.back = new THREE.Mesh(buildGeometry(hf, true), mat());
         t.back.rotation.y = Math.PI;
         t.body.add(t.front, t.back);
-        const hanging = kind === "tee" || kind === "sweatshirt" || kind === "hoodie" || kind === "jersey" || kind === "polo";
+        const hanging = kind === "tee" || kind === "sweatshirt" || kind === "hoodie" || kind === "jersey" || kind === "polo" || kind === "shorts";
         if (hanging) t.body.add(makeHanger());
         t.body.position.y = hanging ? -0.06 : 0;
         t.shortsFront = undefined; t.shortsBack = undefined;
