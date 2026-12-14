@@ -54,11 +54,11 @@ export const getCategories = cache(async (): Promise<CategoryDTO[]> =>
   withDb(() => Category.find({ active: true }).sort({ sortOrder: 1, name: 1 }).lean(), DEMO_CATEGORIES),
 );
 
-/** Active seasonal collections that have products, the homepage-featured one first. */
+/** Active seasonal collections (with their product counts), the homepage-featured one first. */
 export async function getSeasonalCollections(): Promise<(CategoryDTO & { count: number })[]> {
   const cats = (await getCategories()).filter((c) => c.seasonal);
   const withCounts = await Promise.all(cats.map(async (c) => ({ ...c, count: (await queryProducts({ category: c.slug, perPage: 1 })).total })));
-  return withCounts.filter((c) => c.count > 0).sort((a, b) => Number(!!b.featuredOnHome) - Number(!!a.featuredOnHome) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  return withCounts.sort((a, b) => Number(!!b.featuredOnHome) - Number(!!a.featuredOnHome) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 }
 
 /* ---------------- Products ---------------- */

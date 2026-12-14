@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { ArrowRight, Gift } from "lucide-react";
 import { getDictionary } from "@/lib/i18n/server";
 import { getSeasonalCollections } from "@/lib/data";
 import { SmartImage } from "@/components/ui/SmartImage";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Seasonal Sale",
@@ -16,8 +17,6 @@ export default async function SeasonalPage() {
   const { locale } = await getDictionary();
   const es = locale === "es";
   const collections = await getSeasonalCollections();
-  // With a single collection there is nothing to choose: open it.
-  if (collections.length === 1) redirect(`/shop?category=${collections[0].slug}`);
   return (
     <>
       <section className="bg-navy text-white">
@@ -45,7 +44,7 @@ export default async function SeasonalPage() {
                   </span>
                   <span className="p-5">
                     <span className="block font-serif text-xl text-navy">{es && c.nameEs ? c.nameEs : c.name}</span>
-                    <span className="mt-1 block text-sm text-slate-600">{c.count} {es ? "productos" : c.count === 1 ? "product" : "products"}</span>
+                    <span className="mt-1 block text-sm text-slate-600">{c.count ? `${c.count} ${es ? "productos" : c.count === 1 ? "product" : "products"}` : es ? "Próximamente" : "Coming soon"}</span>
                   </span>
                 </Link>
               </li>
