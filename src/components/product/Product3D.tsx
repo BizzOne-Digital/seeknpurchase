@@ -36,6 +36,7 @@ const HMAP = 256; // heightmap resolution
 const SHAPE: Record<MockupKind, { depth: number; reach: number }> = {
   tee: { depth: 0.075, reach: 0.11 },
   jersey: { depth: 0.075, reach: 0.11 },
+  "jersey-long": { depth: 0.075, reach: 0.11 },
   polo: { depth: 0.075, reach: 0.11 },
   shorts: { depth: 0.05, reach: 0.12 },
   phonecase: { depth: 0.03, reach: 0.06 },
@@ -580,7 +581,7 @@ export default function Product3D(props: Props) {
         t.back = new THREE.Mesh(buildGeometry(hf, true), mat());
         t.back.rotation.y = Math.PI;
         t.body.add(t.front, t.back);
-        const hanging = kind === "tee" || kind === "sweatshirt" || kind === "hoodie" || kind === "jersey" || kind === "polo" || kind === "shorts";
+        const hanging = kind === "tee" || kind === "sweatshirt" || kind === "hoodie" || kind === "jersey" || kind === "jersey-long" || kind === "polo" || kind === "shorts";
         if (hanging) t.body.add(makeHanger());
         t.body.position.y = hanging ? -0.06 : 0;
         t.shortsFront = undefined; t.shortsBack = undefined;

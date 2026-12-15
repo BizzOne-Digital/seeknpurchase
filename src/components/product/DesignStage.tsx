@@ -6,7 +6,7 @@ import { MODELLED, webglAvailable, type Face3D } from "./Product3D";
 import { ClipArtPicker } from "./ClipArtPicker";
 import { ArrowDownToLine, ArrowUpToLine, Box as Cube, Crosshair, ImagePlus, Loader2, Trash2, Type } from "lucide-react";
 import { FONTS, TEXT_COLORS, CUSTOM_TEXT_MAX, type Customization } from "@/lib/customization";
-import { PHOTOS, SHAPES, isDark, photoFor, printArea, sidesFor, type MockupKind, type Side } from "@/lib/mockups";
+import { PHOTOS, SHAPES, isJersey, isDark, photoFor, printArea, sidesFor, type MockupKind, type Side } from "@/lib/mockups";
 import { cn } from "@/lib/utils";
 
 type Box = { x: number; y: number; size: number };
@@ -36,7 +36,7 @@ export function DesignStage({ kind, color, placement, value, onChange, es, unifo
   uniform?: boolean;
 }) {
   // Jerseys also show a side that only carries a name or number.
-  const rosterSides: Side[] = kind === "jersey" ? [...(value.teamName || value.frontNumber ? ["front" as Side] : []), ...(value.backName || value.backNumber ? ["back" as Side] : [])] : [];
+  const rosterSides: Side[] = isJersey(kind) ? [...(value.teamName || value.frontNumber ? ["front" as Side] : []), ...(value.backName || value.backNumber ? ["back" as Side] : [])] : [];
   const sides = (["front", "back"] as Side[]).filter((s) => sidesFor(placement).includes(s) || rosterSides.includes(s) || Boolean(PHOTOS[kind]?.front && PHOTOS[kind]?.back)).filter((s) => SHAPES[kind][s] || photoFor(kind, placement, s) || PHOTOS[kind]?.[s]);
   const [side, setSide] = useState<Side>(sides[0] || "front");
   const [state, setState] = useState<Record<Side, SideState>>({ front: fresh(), back: fresh() });
@@ -176,11 +176,11 @@ export function DesignStage({ kind, color, placement, value, onChange, es, unifo
     const lines = s === "front"
       ? [value.teamName && { t: value.teamName, y: 14, size: 13 }, value.frontNumber && { t: value.frontNumber, y: 44, size: 22 }]
       : [value.backName && { t: value.backName, y: 10, size: 12 }, value.backNumber && { t: value.backNumber, y: 46, size: 52 }];
-    return kind === "jersey" ? (lines.filter(Boolean) as { t: string; y: number; size: number }[]) : [];
+    return isJersey(kind) ? (lines.filter(Boolean) as { t: string; y: number; size: number }[]) : [];
   };
   const roster = (s: Side) => {
-    if (kind !== "jersey") return null;
-    const area = PHOTOS.jersey?.[s]?.area;
+    if (!isJersey(kind)) return null;
+    const area = PHOTOS[kind]?.[s]?.area;
     const shown = rosterLines(s);
     if (!area || !shown.length) return null;
     return (
@@ -232,8 +232,8 @@ export function DesignStage({ kind, color, placement, value, onChange, es, unifo
         art: st.url ? { url: st.url, x: st.art.x, y: st.art.y, size: st.art.size, ratio: st.ratio } : undefined,
         text: txt ? { label: txt, x: st.text.x, y: st.text.y, size: st.text.size } : undefined,
         top: st.top,
-        extras: kind === "jersey" && PHOTOS.jersey?.[s]?.area
-          ? { area: PHOTOS.jersey[s]!.area, font: FONTS[2].css, lines: rosterLines(s).map((l) => ({ label: l.t, y: l.y, size: l.size })) }
+        extras: isJersey(kind) && PHOTOS[kind]?.[s]?.area
+          ? { area: PHOTOS[kind]![s]!.area, font: FONTS[2].css, lines: rosterLines(s).map((l) => ({ label: l.t, y: l.y, size: l.size })) }
           : undefined,
       };
     };
@@ -276,7 +276,7 @@ export function DesignStage({ kind, color, placement, value, onChange, es, unifo
           <div aria-hidden className="pointer-events-none absolute bottom-[4%] left-1/2 h-[5%] -translate-x-1/2 rounded-[50%] bg-black/15 blur-md"
             style={{ width: `${30 + 30 * Math.abs(Math.cos((angle * Math.PI) / 180))}%` }} />
           <Product3D kind={kind} color={color} white={white} dark={dark} faces={faces3d()} ink={textHex} font={font.css} bold={value.textBold !== false} angle={angle}
-            shorts={uniform && kind === "jersey" && PHOTOS.shorts?.front && PHOTOS.shorts?.back
+            shorts={uniform && isJersey(kind) && PHOTOS.shorts?.front && PHOTOS.shorts?.back
               ? { front: { photo: PHOTOS.shorts.front.src, top: "art" }, back: { photo: PHOTOS.shorts.back.src, top: "art" } }
               : undefined} />
           <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-xs text-slate-500">{es ? "Arrastra para girar el producto" : "Drag to turn the product"}</p>
@@ -320,7 +320,7 @@ export function DesignStage({ kind, color, placement, value, onChange, es, unifo
             )}
           </div>
         )}
-        {!box && !(kind === "jersey" && rosterSides.includes(active)) && (
+        {!box && !(isJersey(kind) && rosterSides.includes(active)) && (
           <div className="absolute inset-x-4 bottom-4 rounded-lg bg-white/90 p-3 text-center text-xs text-slate-600 shadow-sm">
             {es ? "Este lado no se imprime con la ubicación elegida." : "This side isn't printed with the placement you chose."}
             {WIDEN[placement] && (
@@ -335,7 +335,7 @@ export function DesignStage({ kind, color, placement, value, onChange, es, unifo
         )}
       </div>
       )}
-      {uniform && kind === "jersey" && !view3d && PHOTOS.shorts?.front && (
+      {uniform && isJersey(kind) && !view3d && PHOTOS.shorts?.front && (
         <div className="flex items-center gap-3 rounded-lg border border-line bg-cream/60 p-2">
           {(["front", "back"] as const).map((sd) => PHOTOS.shorts?.[sd] && (
             <div key={sd} className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md bg-[#f3f3f1]">

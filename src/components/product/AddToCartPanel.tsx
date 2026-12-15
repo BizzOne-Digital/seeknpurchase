@@ -64,6 +64,7 @@ export function AddToCartPanel({ p, onAdded, compact }: { p: ProductCardData; on
   const sizeVariant = p.customizable && !compact ? variants.find((v) => /^(size|talla)$/i.test(v.name)) : undefined;
   const genderVariant = variants.find((v) => /^(gender|género)$/i.test(v.name));
   const styleVariant = variants.find((v) => /^(style|estilo)$/i.test(v.name));
+  const sleeveVariant = variants.find((v) => /^(sleeve|manga)$/i.test(v.name));
   const sizeOf = variants.find((v) => /^(size|talla)$/i.test(v.name));
   const gender = genderVariant ? sel[genderVariant.name] : undefined;
   // Youth only gets youth sizes, Men's/Women's only adult sizes.
@@ -181,7 +182,7 @@ export function AddToCartPanel({ p, onAdded, compact }: { p: ProductCardData; on
         <p className="rounded-lg bg-cream px-3 py-2 text-sm text-navy">{locale === "es" ? "Opciones seleccionadas" : "Selected options"}: <b>+{money(optionExtra)}</b> {locale === "es" ? "por unidad" : "per item"}</p>
       )}
       {p.customizable && !out && (
-        <ProductCustomizer uniform={Boolean(styleVariant && /uniform/i.test(sel[styleVariant.name] || ""))} enabled={customOn} onToggle={setCustomOn} value={custom} onChange={setCustom} basePrice={p.price} type={p.customType} kind={mockupKind(p.slug, p.customType)}
+        <ProductCustomizer uniform={Boolean(styleVariant && /uniform/i.test(sel[styleVariant.name] || ""))} enabled={customOn} onToggle={setCustomOn} value={custom} onChange={setCustom} basePrice={p.price} type={p.customType} kind={(() => { const k = mockupKind(p.slug, p.customType); return k === "jersey" && sleeveVariant && /long/i.test(sel[sleeveVariant.name] || "") ? "jersey-long" : k; })()}
           color={colorHex(sel[colorVariant?.name || ""] || colorVariant?.options[0])} />
       )}
       {err && <p className="field-error" role="alert">{err}</p>}

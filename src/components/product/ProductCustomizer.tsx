@@ -8,7 +8,7 @@ import { useStore } from "@/components/providers/StoreProvider";
 import { DesignStage } from "./DesignStage";
 import { CUSTOM_TEXT_MAX, ROSTER_NAME_MAX, ROSTER_PRICES, TEXT_COLORS, customizationPrice, hasRoster, methodsFor, placementsFor, type CustomType, type Customization } from "@/lib/customization";
 import { cn } from "@/lib/utils";
-import { PHOTOS, isDark, sidesFor, type MockupKind } from "@/lib/mockups";
+import { PHOTOS, isDark, isJersey, sidesFor, type MockupKind } from "@/lib/mockups";
 
 export const defaultCustom = (type: CustomType = "apparel"): Customization => ({
   placement: placementsFor(type)[0].value, method: methodsFor(type)[0].value, text: "", textColor: "black", artworkUrl: "", notes: "",
@@ -98,7 +98,7 @@ export function ProductCustomizer({
   useEffect(() => {
     setSlot(document.getElementById("design-slot"));
     // Plain mode also replaces the gallery once a color photo can be shown.
-    if (!enabled && (!PHOTOS[kind]?.front || kind === "jersey")) return;
+    if (!enabled && (!PHOTOS[kind]?.front || isJersey(kind))) return;
     document.documentElement.dataset.designing = "1";
     return () => { delete document.documentElement.dataset.designing; };
   }, [enabled, kind]);
@@ -134,7 +134,7 @@ export function ProductCustomizer({
           <div className="flex justify-between border-t border-line pt-1.5 font-semibold"><dt>{es ? "Precio por unidad" : "Price per item"}</dt><dd>{money(basePrice)}</dd></div>
         </dl>
       )}
-      {!enabled && slot && PHOTOS[kind]?.front && kind !== "jersey" && createPortal(<ColorPreview src={PHOTOS[kind]!.front!.src} color={color} />, slot)}
+      {!enabled && slot && PHOTOS[kind]?.front && !isJersey(kind) && createPortal(<ColorPreview src={PHOTOS[kind]!.front!.src} color={color} />, slot)}
       {enabled && (
         <div className="mt-5 space-y-5 animate-fade-in">
           {slot ? createPortal(<DesignStage kind={kind} color={color} placement={value.placement} value={value} onChange={set} es={es} uniform={uniform} />, slot) : <DesignStage kind={kind} color={color} placement={value.placement} value={value} onChange={set} es={es} uniform={uniform} />}
@@ -165,7 +165,7 @@ export function ProductCustomizer({
             </div>
           </fieldset>
 
-          {kind === "jersey" && (
+          {isJersey(kind) && (
             <fieldset>
               <legend className="mb-1 text-sm font-semibold">{es ? "Nombres y números" : "Team Names & Numbers"}</legend>
               <p className="mb-3 text-xs text-slate-500">{es ? "Opcional. Para un pedido de equipo, agrega cada jugador como un artículo aparte." : "Optional. For a team order, add each player to the cart as a separate item."}</p>

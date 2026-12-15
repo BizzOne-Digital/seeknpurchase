@@ -3,9 +3,12 @@
  * and show a back side. All coordinates use a 400x400 box; print areas are percentages of it.
  */
 
-export type MockupKind = "tee" | "sweatshirt" | "hoodie" | "tote" | "cup" | "cap" | "jersey" | "polo" | "shorts" | "phonecase";
+export type MockupKind = "tee" | "sweatshirt" | "hoodie" | "tote" | "cup" | "cap" | "jersey" | "jersey-long" | "polo" | "shorts" | "phonecase";
 export type Side = "front" | "back";
 export type Area = { x: number; y: number; w: number; h: number };
+
+/** Team jerseys come in short and long sleeve; both use the jersey tools (names, numbers, uniform). */
+export const isJersey = (k: MockupKind) => k === "jersey" || k === "jersey-long";
 
 export function mockupKind(slug: string, customType?: string): MockupKind {
   if (customType === "tote") return "tote";
@@ -21,7 +24,7 @@ export function mockupKind(slug: string, customType?: string): MockupKind {
 }
 
 /** Garment outline and detail lines for each side. */
-export const SHAPES: Record<MockupKind, Partial<Record<Side, { body: string; lines: string }>>> = { jersey: {}, polo: {}, shorts: {}, phonecase: {},
+export const SHAPES: Record<MockupKind, Partial<Record<Side, { body: string; lines: string }>>> = { jersey: {}, "jersey-long": {}, polo: {}, shorts: {}, phonecase: {},
   tee: {
     front: {
       body: "M140 52 L72 82 L28 152 L82 182 L104 152 L104 360 L296 360 L296 152 L318 182 L372 152 L328 82 L260 52 C246 82 154 82 140 52Z",
@@ -65,6 +68,7 @@ export const SHAPES: Record<MockupKind, Partial<Record<Side, { body: string; lin
 };
 
 SHAPES.jersey = SHAPES.tee;
+SHAPES["jersey-long"] = SHAPES.tee;
 SHAPES.polo = SHAPES.tee;
 
 /** Where the design can go for each placement value (sides and print area per side). */
@@ -132,6 +136,10 @@ export const PHOTOS: Partial<Record<MockupKind, Partial<Record<Side, PhotoSide>>
   jersey: {
     front: { src: "/images/mockups/jersey-front.webp", area: { x: 32, y: 26, w: 36, h: 44 }, chest: { x: 56, y: 26, w: 11, h: 10 } },
     back: { src: "/images/mockups/jersey-back.webp", area: { x: 30, y: 18, w: 40, h: 52 } },
+  },
+  "jersey-long": {
+    front: { src: "/images/mockups/jersey-long-front.webp", area: { x: 32, y: 24, w: 36, h: 46 }, chest: { x: 56, y: 24, w: 11, h: 10 } },
+    back: { src: "/images/mockups/jersey-long-back.webp", area: { x: 30, y: 17, w: 40, h: 52 } },
   },
   polo: {
     front: { src: "/images/mockups/polo-front.webp", area: { x: 33, y: 33, w: 34, h: 40 }, chest: { x: 55, y: 26, w: 12, h: 10 } },
