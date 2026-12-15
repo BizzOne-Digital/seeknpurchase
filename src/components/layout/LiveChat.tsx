@@ -6,8 +6,9 @@ import Script from "next/script";
  * The bubble sits bottom-right, raised a little so it does not cover the cart and checkout buttons on phones.
  */
 export function LiveChat() {
-  const property = process.env.NEXT_PUBLIC_TAWK_PROPERTY_ID;
-  const widget = process.env.NEXT_PUBLIC_TAWK_WIDGET_ID || "default";
+  // Public IDs from the client's Tawk widget code; env vars can override them.
+  const property = process.env.NEXT_PUBLIC_TAWK_PROPERTY_ID || "60e400fed6e7610a49a9d02f";
+  const widget = process.env.NEXT_PUBLIC_TAWK_WIDGET_ID || "1f9ta7ops";
   if (!property || !/^[\w-]+$/.test(property) || !/^[\w-]+$/.test(widget)) return null;
   return (
     <Script id="tawk-chat" strategy="lazyOnload">
