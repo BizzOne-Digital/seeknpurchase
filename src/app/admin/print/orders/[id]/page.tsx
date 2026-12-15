@@ -44,6 +44,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
           <p>Payment: <b className="capitalize">{o.paymentStatus}</b> ({o.paymentProvider})</p>
           <p>Status: <b>{o.status}</b></p>
           <p>Fulfillment: <b>{String(o.fulfillmentStatus || "").replace("_", " ")}</b></p>
+          {o.shipment?.trackingNumber && <p>{o.shipment.carrier} tracking: <b>{o.shipment.trackingNumber}</b></p>}
         </div>
       </header>
 

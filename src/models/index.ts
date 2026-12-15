@@ -166,6 +166,11 @@ const OrderSchema = new Schema(
     stripePaymentIntentId: String,
     paidAt: Date,
     accessToken: { type: String, select: false }, // allows guest to view their success page
+    shipment: {
+      carrier: String, service: String, trackingNumber: String, cost: Number, createdAt: Date,
+      weightLb: Number, length: Number, width: Number, height: Number,
+      label: { type: String, select: false }, // base64 PDF from the carrier
+    },
     notes: String,
   },
   opts,

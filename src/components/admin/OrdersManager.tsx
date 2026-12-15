@@ -6,6 +6,7 @@ import { Eye, Inbox, Loader2, Search, X } from "lucide-react";
 import { useToast } from "@/components/providers/ToastProvider";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { AdminPageHeader } from "./AdminShell";
+import { ShippingPanel } from "./ShippingPanel";
 import { formatDate, formatMoney, normalizeImageUrl } from "@/lib/utils";
 
 const STATUSES = ["Pending", "Processing", "Shipped", "Delivered", "Cancelled", "Refunded"];
@@ -83,6 +84,7 @@ function OrderDetail({ order, onClose, onSaved }: { order: Order; onClose: () =>
             {order.tax > 0 && <div className="flex justify-between"><dt>Tax</dt><dd>{money(order.tax)}</dd></div>}
             <div className="flex justify-between text-base font-bold"><dt>Total</dt><dd>{money(order.total)}</dd></div>
           </dl>
+          <ShippingPanel orderId={order._id} onShipped={onSaved} />
           <div className="grid gap-4 sm:grid-cols-3">
             <div><label htmlFor="o-status" className="label">Order status</label><select id="o-status" className="input" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></div>
             <div>
